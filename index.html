@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kas Pribadi</title>
+  <meta id="meta-theme-color" name="theme-color" content="#f4f5f0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+
+  <!-- Terapkan tema, palet & warna status bar lebih awal agar tidak berkedip -->
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('kp_theme_v2');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme === 'dark' || (!savedTheme && prefersDark);
+      if (isDark) document.documentElement.classList.add('dark');
+
+      const pal = localStorage.getItem('kp_palette_v4') || 'forest';
+      document.documentElement.setAttribute('data-palette', pal);
+
+      const metaColors = {
+        forest:   { light: '#f4f5f0', dark: '#0a0e0c' },
+        obsidian: { light: '#f7f5f0', dark: '#080b12' },
+        cobalt:   { light: '#f3f6fa', dark: '#090d14' }
+      };
+      const meta = document.getElementById('meta-theme-color');
+      if (meta) {
+        const pair = metaColors[pal] || metaColors.forest;
+        meta.setAttribute('content', isDark ? pair.dark : pair.light);
+      }
+    })();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons, Charts & Styles v4.0.1 -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="min-h-screen surface-app antialiased transition-colors duration-200">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] w-[92%] max-w-md space-y-2 pointer-events-none"></div>
+
+  <!-- SUCCESS CELEBRATION OVERLAY -->
+  <div id="success-overlay" onclick="hideSuccessOverlay()" class="hidden fixed inset-0 z-[90] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-6">
+    <div class="modal-sheet border rounded-3xl p-7 w-full max-w-xs text-center shadow-2xl">
+      <div class="check-pop w-20 h-20 mx-auto rounded-full accent-soft flex items-center justify-center mb-4">
+        <svg class="w-14 h-14 accent-text" viewBox="0 0 52 52" fill="none">
+          <circle class="check-circle-path" cx="26" cy="26" r="24" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+          <path class="check-mark-path" d="M15 27.2 L22.5 34.2 L37.5 19" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h3 id="suc-title" class="text-base font-extrabold text-t-primary">Tercatat!</h3>
+      <p id="suc-amount" class="text-xl font-extrabold accent-text mt-1 tabular-nums">Rp0</p>
+      <p id="suc-detail" class="text-xs text-t-secondary mt-1.5"></p>
+      <p class="text-[10px] text-t-muted mt-4">Ketuk di mana saja untuk lanjut</p>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. LAYAR KUNCI PIN                                        -->
+  <!-- ========================================================= -->
+  <div id="pin-screen" class="fixed inset-0 z-50 hero-card flex flex-col items-center justify-between px-6 py-8 border-0">
+    <div class="w-full max-w-sm flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-lg">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="app-brand-name text-sm font-extrabold tracking-tight text-white">Kas Pribadi</p>
+          <p class="text-[11px] text-white/60">Terkunci PIN 6 Digit</p>
+        </div>
+      </div>
+      <button type="button" onclick="openApiConfigModal()" class="btn-spring p-2.5 rounded-xl text-white/70 hover:text-white bg-white/10 border border-white/15" title="Pengaturan URL API">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="w-full max-w-xs flex flex-col items-center">
+      <h1 class="text-xl font-extrabold mb-1.5 tracking-tight text-white">Masukkan PIN</h1>
+      <p id="pin-subtitle" class="text-xs text-white/65 text-center mb-7">Masukkan 6 digit PIN untuk membuka catatanmu</p>
+
+      <div id="pin-dots" class="flex items-center gap-3.5 mb-4">
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-white/35 transition-all duration-150"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-white/35 transition-all duration-150"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-white/35 transition-all duration-150"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-white/35 transition-all duration-150"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-white/35 transition-all duration-150"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-white/35 transition-all duration-150"></span>
+      </div>
+
+      <p id="pin-error" class="text-xs text-rose-300 text-center min-h-[2.2rem] mb-4 px-2 font-medium"></p>
+
+      <div class="grid grid-cols-3 gap-3.5 w-full max-w-[276px]">
+        <button type="button" onclick="pressPin('1')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">1</button>
+        <button type="button" onclick="pressPin('2')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">2</button>
+        <button type="button" onclick="pressPin('3')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">3</button>
+        <button type="button" onclick="pressPin('4')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">4</button>
+        <button type="button" onclick="pressPin('5')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">5</button>
+        <button type="button" onclick="pressPin('6')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">6</button>
+        <button type="button" onclick="pressPin('7')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">7</button>
+        <button type="button" onclick="pressPin('8')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">8</button>
+        <button type="button" onclick="pressPin('9')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">9</button>
+        <button type="button" onclick="clearPin()" class="btn-spring h-16 rounded-2xl bg-white/[0.04] hover:bg-white/[0.12] text-xs font-bold text-white/70">Hapus</button>
+        <button type="button" onclick="pressPin('0')" class="btn-spring h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-2xl font-bold text-white">0</button>
+        <button type="button" onclick="backspacePin()" class="btn-spring h-16 rounded-2xl bg-white/[0.04] hover:bg-white/[0.12] flex items-center justify-center text-white/80" aria-label="Hapus digit">
+          <i data-lucide="delete" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="pin-footer-mode" class="text-[11px] text-white/50 text-center">
+      v4.0 • Mode Keamanan PIN Aktif
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. MAIN APP SHELL (1-KOLOM HP, 2-KOLOM LAPTOP)            -->
+  <!-- ========================================================= -->
+  <div id="app-shell" class="hidden min-h-screen w-full max-w-lg lg:max-w-5xl mx-auto surface-app flex flex-col relative transition-colors duration-200">
+
+    <!-- TOP HEADER (+ LOADING BAR MENEMPEL DI DASAR HEADER) -->
+    <header class="sticky top-0 z-30 surface-header backdrop-blur-md px-4 lg:px-6 pt-3.5 pb-3 lg:rounded-b-3xl overflow-hidden">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-2xl accent-bg flex items-center justify-center shadow-sm shrink-0">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 id="header-greeting" class="text-sm font-extrabold tracking-tight text-t-primary truncate">Halo, Budhi</h1>
+              <p class="text-[10px] text-t-muted leading-tight flex items-center gap-1.5">
+                <span class="app-brand-name font-bold accent-text">Kas Pribadi</span>
+                <span>•</span>
+                <span id="header-sync-status">Siap</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0 lg:hidden">
+            <button type="button" onclick="toggleTheme()" class="btn-theme-toggle btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Ganti Tema Terang/Gelap">
+              <i data-lucide="moon" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="togglePrivacy()" class="btn-privacy-toggle btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Sembunyikan Nominal">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="lockNow()" class="btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Kunci PIN">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="refreshData()" class="btn-refresh-icon btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Sinkronkan">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- MONTH SELECTOR + DESKTOP ACTION BUTTONS -->
+        <div class="flex items-center gap-2.5">
+          <div class="flex-1 lg:flex-none lg:w-60 flex items-center justify-between surface-muted rounded-2xl px-1.5 py-1">
+            <button type="button" onclick="changeMonth(-1)" class="btn-spring p-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-t-secondary" aria-label="Bulan sebelumnya">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <div class="flex items-center gap-2">
+              <i data-lucide="calendar-days" class="w-3.5 h-3.5 accent-text"></i>
+              <span id="month-label" class="text-xs font-extrabold tracking-wide text-t-primary">November 2026</span>
+            </div>
+            <button type="button" onclick="changeMonth(1)" class="btn-spring p-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-t-secondary" aria-label="Bulan berikutnya">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="hidden lg:flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="toggleTheme()" class="btn-theme-toggle btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Ganti Tema Terang/Gelap">
+              <i data-lucide="moon" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="togglePrivacy()" class="btn-privacy-toggle btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Sembunyikan Nominal">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="lockNow()" class="btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Kunci PIN">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="refreshData()" class="btn-refresh-icon btn-spring p-2 rounded-xl surface-muted text-t-secondary" title="Sinkronkan">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROGRESS BAR -->
+      <div id="loading-bar" class="hidden absolute bottom-0 left-0 right-0 h-[3px] surface-muted overflow-hidden">
+        <div class="h-full accent-bg animate-pulse w-full"></div>
+      </div>
+    </header>
+
+    <!-- OFFLINE QUEUE BANNER -->
+    <div id="offline-queue-banner" class="hidden mx-4 lg:mx-6 mt-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 px-3.5 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <i data-lucide="cloud-off" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"></i>
+        <p id="offline-queue-text" class="text-[11px] font-bold text-amber-900 dark:text-amber-200 truncate">0 catatan menunggu sinyal untuk disinkronkan</p>
+      </div>
+      <button type="button" onclick="flushOfflineQueue(true)" class="btn-spring px-3 py-1 rounded-xl bg-amber-500 text-slate-950 text-[11px] font-extrabold shrink-0">Kirim</button>
+    </div>
+
+    <!-- PULL-TO-REFRESH INDICATOR -->
+    <div id="ptr-indicator" class="text-[11px] font-bold accent-text gap-2">
+      <i data-lucide="refresh-cw" id="ptr-icon" class="w-4 h-4"></i>
+      <span id="ptr-text">Tarik untuk menyinkronkan</span>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main id="main-scroll" class="flex-1 px-4 lg:px-6 pt-4 pb-28 lg:pb-32 space-y-4">
+
+      <!-- SKELETON SHIMMER -->
+      <section id="view-skeleton" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 space-y-4">
+          <div class="rounded-3xl hero-card p-5 space-y-4">
+            <div class="skeleton h-3 w-28"></div>
+            <div class="skeleton h-9 w-48"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="skeleton h-16 rounded-2xl"></div>
+              <div class="skeleton h-16 rounded-2xl"></div>
+            </div>
+          </div>
+          <div class="rounded-2xl surface-card p-4 space-y-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="skeleton h-14 rounded-xl"></div>
+              <div class="skeleton h-14 rounded-xl"></div>
+              <div class="skeleton h-14 rounded-xl"></div>
+            </div>
+            <div class="skeleton h-2 w-full rounded-full"></div>
+          </div>
+        </div>
+        <div class="lg:col-span-7 rounded-2xl surface-card p-4 space-y-3">
+          <div class="skeleton h-12 w-full rounded-xl"></div>
+          <div class="skeleton h-12 w-full rounded-xl"></div>
+          <div class="skeleton h-12 w-full rounded-xl"></div>
+          <div class="skeleton h-12 w-full rounded-xl"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- VIEW 1: BERANDA (2-KOLOM DI LAPTOP, 1-KOLOM DI HP)      -->
+      <!-- ======================================================= -->
+      <section id="view-beranda" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+
+        <!-- KOLOM KIRI -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Net Worth Hero Card -->
+          <div class="hero-card rounded-3xl p-5 shadow-lg relative overflow-hidden">
+            <div class="hero-glow-1 absolute -right-10 -top-10 w-44 h-44 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="hero-glow-2 absolute -left-10 -bottom-10 w-36 h-36 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="relative flex items-start justify-between gap-2">
+              <div>
+                <p class="text-[11px] uppercase tracking-wider text-white/65 font-bold">Total Kekayaan Bersih</p>
+                <p id="nw-total" class="text-3xl font-extrabold tracking-tight mt-1 tabular-nums text-white">Rp0</p>
+              </div>
+              <span id="nw-pnl-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-white/85 tabular-nums shrink-0">Selisih Rp0</span>
+            </div>
+
+            <div class="relative grid grid-cols-2 gap-2.5 mt-4">
+              <button type="button" onclick="switchTab('dompet')" class="btn-spring text-left rounded-2xl bg-white/[0.08] border border-white/10 p-3">
+                <div class="flex items-center justify-between text-[11px] text-white/75">
+                  <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Dana Cair</span>
+                  <span id="nw-liquid-pct" class="font-extrabold text-emerald-300">0%</span>
+                </div>
+                <p id="nw-liquid" class="text-sm font-extrabold mt-1 tabular-nums text-white">Rp0</p>
+              </button>
+              <button type="button" onclick="switchTab('dompet')" class="btn-spring text-left rounded-2xl bg-white/[0.08] border border-white/10 p-3">
+                <div class="flex items-center justify-between text-[11px] text-white/75">
+                  <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Investasi</span>
+                  <span id="nw-inv-pct" class="font-extrabold text-sky-300">0%</span>
+                </div>
+                <p id="nw-inv" class="text-sm font-extrabold mt-1 tabular-nums text-white">Rp0</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Monthly Cashflow + Batas Belanja Aman/Hari + Perbandingan Bulan Lalu -->
+          <div class="rounded-2xl surface-card p-4">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Arus Kas <span class="month-text-inline">Bulan Ini</span></h2>
+              <div class="flex items-center gap-1.5">
+                <span id="cf-mom-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"></span>
+                <span id="cf-ratio-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full surface-muted text-t-secondary">Belanja 0%</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-2xl bg-emerald-500/[0.09] border border-emerald-500/20 p-2.5">
+                <p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Pemasukan</p>
+                <p id="cf-in" class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">Rp0</p>
+              </div>
+              <div class="rounded-2xl bg-rose-500/[0.09] border border-rose-500/20 p-2.5">
+                <p class="text-[10px] font-bold text-rose-700 dark:text-rose-400">Uang Keluar</p>
+                <p id="cf-out" class="text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-300 mt-0.5 tabular-nums">Rp0</p>
+              </div>
+              <div class="rounded-2xl surface-muted p-2.5">
+                <p class="text-[10px] font-bold text-t-secondary">Sisa Bulan Ini</p>
+                <p id="cf-net" class="text-xs sm:text-sm font-extrabold text-t-primary mt-0.5 tabular-nums">Rp0</p>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <div class="h-2 w-full rounded-full surface-muted overflow-hidden">
+                <div id="cf-ratio-bar" class="h-full rounded-full accent-bg transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-t-muted mt-1.5">
+                <span>Alokasi Investasi: <strong id="cf-invested" class="accent-text tabular-nums">Rp0</strong></span>
+                <span>Batas ideal ≤ 70%</span>
+              </div>
+            </div>
+
+            <!-- Actionable Daily Budget Guidance -->
+            <div id="cf-daily-wrap" class="mt-3 pt-3 border-t border-theme flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-7 h-7 rounded-xl accent-soft flex items-center justify-center shrink-0">
+                  <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold text-t-muted leading-tight">Batas Belanja Aman Harian</p>
+                  <p id="cf-daily-sub" class="text-[10px] text-t-secondary truncate">Sisa target anggaran ÷ sisa hari</p>
+                </div>
+              </div>
+              <p id="cf-daily-safe" class="text-xs font-extrabold text-t-primary tabular-nums shrink-0">Rp0/hari</p>
+            </div>
+          </div>
+
+          <!-- Talangan / Piutang Banner -->
+          <button type="button" id="talangan-banner" onclick="openTalanganModal()" class="hidden btn-spring w-full text-left rounded-2xl bg-amber-500/[0.10] border border-amber-500/25 p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <i data-lucide="handshake" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[11px] font-extrabold text-amber-900 dark:text-amber-200">Pos Talangan Aktif <span id="talangan-open-pill" class="ml-1 px-1.5 py-0.5 rounded-md bg-amber-500/20 text-[10px]">0</span></p>
+                <p id="talangan-banner-sub" class="text-[10px] text-amber-700 dark:text-amber-400 truncate">Ketuk untuk tandai lunas 1-klik</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p id="talangan-active-amt" class="text-sm font-extrabold text-amber-800 dark:text-amber-300 tabular-nums">Rp0</p>
+              <span class="text-[10px] font-extrabold text-amber-700 dark:text-amber-300 flex items-center justify-end gap-0.5">Kelola <i data-lucide="chevron-right" class="w-3 h-3"></i></span>
+            </div>
+          </button>
+
+          <!-- Pengingat Catatan Rutin Bulan Ini -->
+          <div id="recurring-due-card" class="hidden rounded-2xl surface-card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-t-muted flex items-center gap-1.5">
+                <i data-lucide="repeat" class="w-3.5 h-3.5 accent-text"></i> Rutin Bulan Ini
+              </span>
+              <button type="button" onclick="openSettingsModal('rutin')" class="text-[10px] font-extrabold accent-text">Kelola</button>
+            </div>
+            <div id="recurring-due-list" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Quick Action Shortcuts (5 Aksi Cepat) -->
+          <div class="grid grid-cols-5 gap-1.5">
+            <button type="button" onclick="openCatatMode('keluar')" class="btn-spring flex flex-col items-center gap-1.5 surface-card rounded-2xl py-2.5 px-1">
+              <div class="w-8 h-8 rounded-xl bg-rose-500/[0.12] text-rose-600 dark:text-rose-400 flex items-center justify-center"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></div>
+              <span class="text-[10px] font-bold text-t-secondary">Keluar</span>
+            </button>
+            <button type="button" onclick="openCatatMode('masuk')" class="btn-spring flex flex-col items-center gap-1.5 surface-card rounded-2xl py-2.5 px-1">
+              <div class="w-8 h-8 rounded-xl bg-emerald-500/[0.12] text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><i data-lucide="arrow-down-left" class="w-4 h-4"></i></div>
+              <span class="text-[10px] font-bold text-t-secondary">Masuk</span>
+            </button>
+            <button type="button" onclick="openCatatMode('transfer')" class="btn-spring flex flex-col items-center gap-1.5 surface-card rounded-2xl py-2.5 px-1">
+              <div class="w-8 h-8 rounded-xl accent-soft flex items-center justify-center"><i data-lucide="arrow-left-right" class="w-4 h-4"></i></div>
+              <span class="text-[10px] font-bold text-t-secondary">Transfer</span>
+            </button>
+            <button type="button" onclick="openCatatMode('pecah')" class="btn-spring flex flex-col items-center gap-1.5 surface-card rounded-2xl py-2.5 px-1">
+              <div class="w-8 h-8 rounded-xl bg-amber-500/[0.12] text-amber-600 dark:text-amber-400 flex items-center justify-center"><i data-lucide="split" class="w-4 h-4"></i></div>
+              <span class="text-[10px] font-bold text-t-secondary">Pecah</span>
+            </button>
+            <button type="button" onclick="openCatatMode('split')" class="btn-spring flex flex-col items-center gap-1.5 surface-card rounded-2xl py-2.5 px-1">
+              <div class="w-8 h-8 rounded-xl surface-muted text-t-primary flex items-center justify-center"><i data-lucide="git-fork" class="w-4 h-4"></i></div>
+              <span class="text-[10px] font-bold text-t-secondary">Bagi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KOLOM KANAN: RIWAYAT CATATAN TERKELOMPOK + FILTER RENTANG + CSV -->
+        <div class="lg:col-span-7 rounded-2xl surface-card p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Riwayat Catatan</h2>
+              <p class="text-[10px] text-t-muted mt-0.5">Geser baris ke kiri untuk duplikat / hapus cepat</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="toggleTrxDateRange()" id="btn-toggle-daterange" class="btn-spring px-2.5 py-1 rounded-xl surface-muted text-[10px] font-bold text-t-secondary flex items-center gap-1" title="Filter Rentang Tanggal">
+                <i data-lucide="calendar-range" class="w-3 h-3"></i> Rentang
+              </button>
+              <button type="button" onclick="exportTransactionsCsv()" class="btn-spring px-2.5 py-1 rounded-xl surface-muted text-[10px] font-bold text-t-secondary flex items-center gap-1" title="Unduh CSV">
+                <i data-lucide="download" class="w-3 h-3"></i> CSV
+              </button>
+              <span id="trx-count-badge" class="text-[11px] font-bold text-t-muted ml-1">0 item</span>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 mb-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-t-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="trx-search" type="text" oninput="renderTransactions()" placeholder="Cari catatan, rekening, atau kategori..." class="w-full pl-9 pr-3 py-2 text-xs surface-input rounded-xl placeholder:text-slate-400" />
+            </div>
+
+            <!-- Filter Rentang Tanggal Bebas -->
+            <div id="trx-daterange-wrap" class="hidden rounded-xl surface-muted p-2.5 flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                <input id="trx-date-from" type="date" onchange="renderTransactions()" class="flex-1 px-2.5 py-1.5 text-[11px] font-bold surface-input rounded-lg" />
+                <span class="text-[10px] font-bold text-t-muted">s/d</span>
+                <input id="trx-date-to" type="date" onchange="renderTransactions()" class="flex-1 px-2.5 py-1.5 text-[11px] font-bold surface-input rounded-lg" />
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="applyQuickDateRange(7)" class="btn-spring px-2 py-1 rounded-lg bg-white/70 dark:bg-black/25 text-[10px] font-bold text-t-secondary">7 Hr</button>
+                <button type="button" onclick="applyQuickDateRange(30)" class="btn-spring px-2 py-1 rounded-lg bg-white/70 dark:bg-black/25 text-[10px] font-bold text-t-secondary">30 Hr</button>
+                <button type="button" onclick="clearTrxDateRange()" class="btn-spring px-2 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-bold">Reset</button>
+              </div>
+            </div>
+
+            <div id="trx-filter-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button type="button" onclick="setTrxFilter('ALL')" data-filter="ALL" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Semua</button>
+              <button type="button" onclick="setTrxFilter('Pengeluaran')" data-filter="Pengeluaran" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Uang Keluar</button>
+              <button type="button" onclick="setTrxFilter('Pemasukan')" data-filter="Pemasukan" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Pemasukan</button>
+              <button type="button" onclick="setTrxFilter('Transfer')" data-filter="Transfer" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Transfer</button>
+              <button type="button" onclick="setTrxFilter('Investasi')" data-filter="Investasi" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Investasi</button>
+              <button type="button" onclick="setTrxFilter('TALANGAN_ALL')" data-filter="TALANGAN_ALL" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Talangan</button>
+              <button type="button" onclick="setTrxFilter('Donasi')" data-filter="Donasi" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Donasi</button>
+              <button type="button" onclick="setTrxFilter('Rugi Investasi')" data-filter="Rugi Investasi" class="trx-filter-btn btn-spring px-3 py-1 rounded-full text-[11px] font-bold shrink-0">Rugi Inv</button>
+            </div>
+          </div>
+
+          <div id="trx-list" class="space-y-4"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- VIEW 2: CATAT PINTAR (5 MODE + PECAH NOTA)              -->
+      <!-- ======================================================= -->
+      <section id="view-catat" class="hidden max-w-xl mx-auto space-y-4">
+        <!-- Sliding Pill Segmented Control (5 Slot Presisi) -->
+        <div class="segmented-track-5 surface-muted rounded-2xl">
+          <div id="catat-sliding-pill" class="segmented-pill-5 bg-rose-600 shadow-sm"></div>
+          <button type="button" onclick="setCatatMode('keluar')" id="mode-btn-keluar" class="segmented-btn py-2 rounded-xl text-[11px] font-extrabold">Keluar</button>
+          <button type="button" onclick="setCatatMode('masuk')" id="mode-btn-masuk" class="segmented-btn py-2 rounded-xl text-[11px] font-extrabold">Masuk</button>
+          <button type="button" onclick="setCatatMode('transfer')" id="mode-btn-transfer" class="segmented-btn py-2 rounded-xl text-[11px] font-extrabold">Transfer</button>
+          <button type="button" onclick="setCatatMode('pecah')" id="mode-btn-pecah" class="segmented-btn py-2 rounded-xl text-[11px] font-extrabold">Pecah</button>
+          <button type="button" onclick="setCatatMode('split')" id="mode-btn-split" class="segmented-btn py-2 rounded-xl text-[11px] font-extrabold">Bagi</button>
+        </div>
+
+        <!-- Preset 1-Ketuk (Tersinkron Cloud via Master_Config) -->
+        <div id="preset-bar-wrap" class="rounded-2xl surface-card p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-t-muted flex items-center gap-1">
+              <i data-lucide="zap" class="w-3 h-3 text-amber-500"></i> Preset 1-Ketuk (Tersinkron)
+            </span>
+            <button type="button" onclick="openPresetModal()" class="text-[10px] font-extrabold accent-text">+ Kelola Preset</button>
+          </div>
+          <div id="preset-chips-list" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <!-- A. SINGLE TRANSACTION FORM -->
+        <form id="single-trx-form" onsubmit="submitSingleTransaction(event)" class="rounded-2xl surface-card p-4 space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[11px] font-extrabold uppercase tracking-wider text-t-muted">Nominal</label>
+              <button type="button" onclick="toggleMiniCalc()" id="btn-toggle-calc" class="btn-spring text-[11px] font-bold accent-soft flex items-center gap-1 px-2 py-0.5 rounded-lg">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Kalkulator Mini
+              </button>
+            </div>
+            <div class="relative flex items-center surface-input-box rounded-2xl px-4 py-3">
+              <span class="text-lg font-extrabold text-t-muted mr-2">Rp</span>
+              <input id="f-nominal" type="text" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this)" required class="w-full bg-transparent text-2xl font-extrabold text-t-primary focus:outline-none tabular-nums" />
+            </div>
+
+            <!-- Collapsible Mini Calculator -->
+            <div id="mini-calc-box" class="hidden mt-2.5 rounded-2xl bg-slate-900 text-white p-3 space-y-2 border border-slate-700">
+              <div class="flex items-center justify-between gap-2 bg-slate-950 rounded-xl px-3 py-2">
+                <span id="calc-expr" class="text-xs font-mono text-slate-300 truncate">0</span>
+                <span id="calc-preview" class="text-xs font-extrabold text-emerald-400 tabular-nums shrink-0">= Rp0</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5 text-xs font-bold">
+                <button type="button" onclick="calcKey('7')" class="btn-spring py-2 rounded-lg bg-slate-800">7</button>
+                <button type="button" onclick="calcKey('8')" class="btn-spring py-2 rounded-lg bg-slate-800">8</button>
+                <button type="button" onclick="calcKey('9')" class="btn-spring py-2 rounded-lg bg-slate-800">9</button>
+                <button type="button" onclick="calcKey('/')" class="btn-spring py-2 rounded-lg bg-slate-700 text-sky-300">÷</button>
+                <button type="button" onclick="calcKey('4')" class="btn-spring py-2 rounded-lg bg-slate-800">4</button>
+                <button type="button" onclick="calcKey('5')" class="btn-spring py-2 rounded-lg bg-slate-800">5</button>
+                <button type="button" onclick="calcKey('6')" class="btn-spring py-2 rounded-lg bg-slate-800">6</button>
+                <button type="button" onclick="calcKey('*')" class="btn-spring py-2 rounded-lg bg-slate-700 text-sky-300">×</button>
+                <button type="button" onclick="calcKey('1')" class="btn-spring py-2 rounded-lg bg-slate-800">1</button>
+                <button type="button" onclick="calcKey('2')" class="btn-spring py-2 rounded-lg bg-slate-800">2</button>
+                <button type="button" onclick="calcKey('3')" class="btn-spring py-2 rounded-lg bg-slate-800">3</button>
+                <button type="button" onclick="calcKey('-')" class="btn-spring py-2 rounded-lg bg-slate-700 text-sky-300">−</button>
+                <button type="button" onclick="calcKey('000')" class="btn-spring py-2 rounded-lg bg-slate-800">000</button>
+                <button type="button" onclick="calcKey('0')" class="btn-spring py-2 rounded-lg bg-slate-800">0</button>
+                <button type="button" onclick="calcClear()" class="btn-spring py-2 rounded-lg bg-rose-500/20 text-rose-300">C</button>
+                <button type="button" onclick="calcKey('+')" class="btn-spring py-2 rounded-lg bg-slate-700 text-sky-300">+</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" onclick="calcBackspace()" class="btn-spring py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Hapus 1</button>
+                <button type="button" onclick="calcApply()" class="btn-spring py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Pakai Hasil</button>
+              </div>
+            </div>
+
+            <div class="flex gap-1.5 mt-2 overflow-x-auto no-scrollbar">
+              <button type="button" onclick="addQuickAmount(5000)" class="btn-spring px-2.5 py-1 rounded-lg surface-muted text-[11px] font-bold text-t-secondary shrink-0">+5rb</button>
+              <button type="button" onclick="addQuickAmount(10000)" class="btn-spring px-2.5 py-1 rounded-lg surface-muted text-[11px] font-bold text-t-secondary shrink-0">+10rb</button>
+              <button type="button" onclick="addQuickAmount(25000)" class="btn-spring px-2.5 py-1 rounded-lg surface-muted text-[11px] font-bold text-t-secondary shrink-0">+25rb</button>
+              <button type="button" onclick="addQuickAmount(50000)" class="btn-spring px-2.5 py-1 rounded-lg surface-muted text-[11px] font-bold text-t-secondary shrink-0">+50rb</button>
+              <button type="button" onclick="addQuickAmount(100000)" class="btn-spring px-2.5 py-1 rounded-lg surface-muted text-[11px] font-bold text-t-secondary shrink-0">+100rb</button>
+              <button type="button" onclick="clearQuickAmount()" class="btn-spring px-2.5 py-1 rounded-lg bg-rose-500/[0.12] text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">Reset</button>
+            </div>
+          </div>
+
+          <!-- Talangan Switch -->
+          <div id="wrap-talangan-toggle" class="rounded-2xl bg-amber-500/[0.09] border border-amber-500/25 p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p id="talangan-toggle-title" class="text-xs font-extrabold text-amber-900 dark:text-amber-200">Tandai sebagai Talangan / Nalangi</p>
+              <p id="talangan-toggle-desc" class="text-[10px] text-amber-700 dark:text-amber-400">Tidak masuk grafik belanja pribadi</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="f-is-talangan" type="checkbox" onchange="onTalanganToggleChange()" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-checked:bg-amber-500 rounded-full transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+
+          <!-- Transfer Sub-Type -->
+          <div id="wrap-transfer-type" class="hidden">
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Jenis Perpindahan</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="setTransferSubType('Transfer')" id="sub-tf-btn" class="btn-spring py-2 rounded-xl border text-xs font-bold">Transfer Rekening</button>
+              <button type="button" onclick="setTransferSubType('Investasi')" id="sub-inv-btn" class="btn-spring py-2 rounded-xl border text-xs font-bold">Alokasi Investasi</button>
+            </div>
+          </div>
+
+          <!-- Akun Asal -->
+          <div id="wrap-akun-asal">
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Dari Rekening / Dompet</label>
+            <div id="quick-asal-chips" class="flex gap-1.5 flex-wrap mb-2"></div>
+            <select id="f-akun-asal" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl"></select>
+          </div>
+
+          <!-- Akun Tujuan -->
+          <div id="wrap-akun-tujuan" class="hidden">
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Ke Rekening / Aset</label>
+            <div id="quick-tujuan-chips" class="flex gap-1.5 flex-wrap mb-2"></div>
+            <select id="f-akun-tujuan" onchange="onTargetAccountChange()" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl"></select>
+          </div>
+
+          <!-- Kategori -->
+          <div id="wrap-kategori">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[11px] font-extrabold uppercase tracking-wider text-t-muted">Kategori</label>
+              <button type="button" onclick="openSettingsModal('kategori')" class="text-[10px] font-bold accent-text">+ Kelola Kategori</button>
+            </div>
+            <div id="category-chips" class="flex flex-wrap gap-1.5"></div>
+            <input type="hidden" id="f-category-id" />
+          </div>
+
+          <!-- Tanggal Cepat & Biaya Admin -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-extrabold uppercase tracking-wider text-t-muted">Tanggal & Admin</label>
+              <div class="flex gap-1">
+                <button type="button" onclick="setQuickDate(0)" class="btn-spring px-2 py-0.5 rounded-lg surface-muted text-[10px] font-bold text-t-secondary">Hari Ini</button>
+                <button type="button" onclick="setQuickDate(-1)" class="btn-spring px-2 py-0.5 rounded-lg surface-muted text-[10px] font-bold text-t-secondary">Kemarin</button>
+                <button type="button" onclick="setQuickDate(-2)" class="btn-spring px-2 py-0.5 rounded-lg surface-muted text-[10px] font-bold text-t-secondary">2 Hr Lalu</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <input id="f-tanggal" type="date" required class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+              <input id="f-admin" type="text" inputmode="numeric" placeholder="Admin Rp0 (opsional)" oninput="formatRupiahInput(this)" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl tabular-nums" />
+            </div>
+          </div>
+
+          <!-- Keterangan + Saran Riwayat -->
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Keterangan</label>
+            <input id="f-keterangan" type="text" placeholder="Contoh: Kopi ijo, Bisyarah, Nalangi teman..." class="w-full px-3.5 py-2.5 text-xs surface-input rounded-xl" />
+            <div id="recent-desc-chips" class="flex gap-1.5 mt-2 overflow-x-auto no-scrollbar"></div>
+          </div>
+
+          <button id="btn-submit-single" type="submit" class="btn-spring w-full py-3.5 rounded-2xl accent-bg text-sm font-extrabold shadow-md flex items-center justify-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Simpan Catatan</span>
+          </button>
+        </form>
+
+        <!-- B. PECAH 1 NOTA FORM (PRIBADI + TALANGAN / DONASI) -->
+        <form id="split-expense-form" onsubmit="submitSplitExpense(event)" class="hidden rounded-2xl surface-card p-4 space-y-4">
+          <div class="rounded-2xl bg-amber-500/[0.10] border border-amber-500/25 p-3.5 text-xs">
+            <p class="font-extrabold text-amber-900 dark:text-amber-200">Pecah 1 Nota (Patungan / Campuran)</p>
+            <p class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">Catat 1 pembayaran sekaligus terpisah antara porsi belanja pribadi dan porsi talangan teman.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Tanggal</label>
+              <input id="se-tanggal" type="date" required class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Judul Nota</label>
+              <input id="se-ket-umum" type="text" required placeholder="Cth: Makan bareng / Laundry" class="w-full px-3 py-2.5 text-xs surface-input rounded-xl" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Bayar Pakai</label>
+              <select id="se-akun-asal" onchange="updateSplitExpenseSummary()" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Biaya Admin (Rp)</label>
+              <input id="se-admin" type="text" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this); updateSplitExpenseSummary();" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl tabular-nums" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Total Struk Pembanding (Opsional)</label>
+            <input id="se-receipt-total" type="text" inputmode="numeric" placeholder="Isi total di struk untuk cek selisih" oninput="formatRupiahInput(this); updateSplitExpenseSummary();" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl tabular-nums" />
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-extrabold uppercase tracking-wider text-t-muted">Rincian Porsi Nota</label>
+              <button type="button" onclick="addSplitExpenseRow('Talangan')" class="btn-spring text-xs font-extrabold accent-text flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tambah Baris
+              </button>
+            </div>
+            <div id="se-rows" class="space-y-2.5"></div>
+          </div>
+
+          <div class="rounded-2xl hero-card p-4 space-y-1.5 text-xs">
+            <div class="flex justify-between text-white/75">
+              <span>Porsi Pribadi + Donasi + Admin</span>
+              <span id="se-sum-pribadi" class="font-extrabold text-white tabular-nums">Rp0</span>
+            </div>
+            <div class="flex justify-between text-white/75">
+              <span>Porsi Talangan (Masuk Piutang)</span>
+              <span id="se-sum-talangan" class="font-extrabold text-amber-300 tabular-nums">Rp0</span>
+            </div>
+            <div class="flex justify-between text-white pt-1.5 border-t border-white/15">
+              <span class="font-bold">Total Keluar dari Rekening</span>
+              <span id="se-sum-total" class="font-extrabold text-emerald-300 tabular-nums">Rp0</span>
+            </div>
+            <div id="se-diff-row" class="hidden flex justify-between pt-1 text-[11px]">
+              <span class="text-white/75">Selisih terhadap Struk</span>
+              <span id="se-diff-val" class="font-extrabold tabular-nums">Rp0</span>
+            </div>
+          </div>
+
+          <button id="btn-submit-split-exp" type="submit" class="btn-spring w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold shadow-md flex items-center justify-center gap-2">
+            <i data-lucide="split" class="w-4 h-4"></i>
+            <span>Simpan Pecah Nota</span>
+          </button>
+        </form>
+
+        <!-- C. BAGI DANA (ALOKASI SEKALIGUS) FORM -->
+        <form id="split-trx-form" onsubmit="submitSplitTransfer(event)" class="hidden rounded-2xl surface-card p-4 space-y-4">
+          <div class="rounded-2xl accent-soft p-3.5 text-xs">
+            <p class="font-extrabold">Bagi Dana (Alokasi Sekaligus)</p>
+            <p class="text-[11px] opacity-85 mt-0.5">Pecah dana dari 1 rekening sumber ke beberapa dompet & instrumen investasi sekaligus dalam 1 klik.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Tanggal</label>
+              <input id="sp-tanggal" type="date" required class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Label Alokasi</label>
+              <input id="sp-ket-umum" type="text" placeholder="Contoh: Alokasi Gajian" class="w-full px-3 py-2.5 text-xs surface-input rounded-xl" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-1.5">Rekening Sumber</label>
+            <select id="sp-akun-asal" onchange="updateSplitSummary()" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl"></select>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-extrabold uppercase tracking-wider text-t-muted">Pos Tujuan</label>
+              <button type="button" onclick="addSplitRow()" class="btn-spring text-xs font-extrabold accent-text flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tambah Pos
+              </button>
+            </div>
+            <div id="split-rows" class="space-y-2.5"></div>
+          </div>
+
+          <div class="rounded-2xl hero-card p-4 space-y-1.5 text-xs">
+            <div class="flex justify-between text-white/75">
+              <span>Total Dibagikan + Admin</span>
+              <span id="sp-total-out" class="font-extrabold text-white tabular-nums">Rp0</span>
+            </div>
+            <div class="flex justify-between text-white/75">
+              <span>Estimasi Sisa Saldo Sumber</span>
+              <span id="sp-remaining" class="font-extrabold text-emerald-300 tabular-nums">Rp0</span>
+            </div>
+          </div>
+
+          <button id="btn-submit-split" type="submit" class="btn-spring w-full py-3.5 rounded-2xl accent-bg text-sm font-extrabold shadow-md flex items-center justify-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>Simpan Semua Alokasi</span>
+          </button>
+        </form>
+      </section>
+
+<!-- ======================================================= -->
+      <!-- VIEW 3: DOMPET, TARGET TABUNGAN & PORTOFOLIO            -->
+      <!-- ======================================================= -->
+      <section id="view-dompet" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+
+        <!-- BARIS ATAS: KOMPOSISI ASET -->
+        <div class="lg:col-span-12 rounded-2xl surface-card p-4">
+          <div class="flex items-center justify-between mb-2.5 gap-2">
+            <h2 id="dompet-count-title" class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Komposisi Aset</h2>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openAccountModal()" class="btn-spring text-[11px] font-extrabold accent-bg px-2.5 py-1 rounded-xl flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Akun
+              </button>
+              <button type="button" onclick="runRecalculate()" class="btn-spring text-[11px] font-bold accent-soft px-2 py-1 rounded-xl flex items-center gap-1" title="Hitung Ulang Saldo">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Sinkron
+              </button>
+            </div>
+          </div>
+          <div class="h-3 w-full rounded-full surface-muted overflow-hidden flex">
+            <div id="bar-liquid" class="h-full bg-emerald-500 transition-all duration-300" style="width: 15%"></div>
+            <div id="bar-invest" class="h-full bg-sky-500 transition-all duration-300" style="width: 85%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] mt-2">
+            <span class="flex items-center gap-1.5 font-semibold text-t-secondary"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Dana Cair <strong id="dompet-liquid-pct">0%</strong></span>
+            <span class="flex items-center gap-1.5 font-semibold text-t-secondary"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Investasi <strong id="dompet-inv-pct">0%</strong></span>
+          </div>
+          <p class="text-[10px] text-t-muted mt-2">Ketuk kartu rekening mana saja untuk melihat mutasi khusus akun tersebut.</p>
+        </div>
+
+        <!-- UTAMA (DI ATAS PADA HP, KOLOM KIRI PADA LAPTOP): DANA CAIR & PORTOFOLIO -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Dana Cair (Kas, Bank & E-Wallet)</h3>
+              <span id="dompet-liquid-total" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">Rp0</span>
+            </div>
+            <div id="liquid-accounts-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Portofolio Investasi & Deposito</h3>
+              <span id="dompet-inv-total" class="text-xs font-extrabold accent-text tabular-nums">Rp0</span>
+            </div>
+            <div id="invest-accounts-list" class="space-y-2.5"></div>
+          </div>
+
+          <div id="archived-accounts-wrap" class="hidden rounded-2xl surface-muted border border-dashed border-theme p-3.5 space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-t-muted">Akun Diarsipkan</p>
+            <div id="archived-accounts-list" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- PENDUKUNG (DI BAWAH PADA HP, KOLOM KANAN PADA LAPTOP): TARGET & RIWAYAT -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- POS TARGET TABUNGAN / SINKING FUND -->
+          <div class="rounded-2xl surface-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted flex items-center gap-1.5">
+                  <i data-lucide="target" class="w-3.5 h-3.5 accent-text"></i> Target Tabungan
+                </h3>
+                <p id="goals-reserved-info" class="text-[10px] text-t-muted mt-0.5">Pisahkan dana khusus agar tidak terpakai</p>
+              </div>
+              <button type="button" onclick="openGoalModal()" class="btn-spring px-2.5 py-1 rounded-xl accent-soft text-[11px] font-extrabold flex items-center gap-1">
+                <i data-lucide="plus" class="w-3 h-3"></i> Target
+              </button>
+            </div>
+            <div id="goals-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Riwayat Update Nilai Terkini -->
+          <div class="rounded-2xl surface-card p-4">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted mb-3">Riwayat Update Nilai Terkini</h3>
+            <div id="valuation-logs-list" class="divide-theme text-xs"></div>
+          </div>
+        </div>
+      </section>
+      <!-- ======================================================= -->
+      <!-- VIEW 4: ANALISA BULANAN & REKAP TAHUNAN                 -->
+      <!-- ======================================================= -->
+      <section id="view-analisa" class="hidden space-y-4">
+        <div class="max-w-sm mx-auto segmented-track-2 surface-muted rounded-2xl">
+          <div id="analisa-sliding-pill" class="segmented-pill-2 accent-bg shadow-sm"></div>
+          <button type="button" onclick="setAnalisaView('bulanan')" id="analisa-btn-bulanan" class="segmented-btn py-2 rounded-xl text-xs font-extrabold">Analisa Bulanan</button>
+          <button type="button" onclick="setAnalisaView('tahunan')" id="analisa-btn-tahunan" class="segmented-btn py-2 rounded-xl text-xs font-extrabold">Rekap Tahunan</button>
+        </div>
+
+        <!-- PANEL 1: ANALISA BULANAN -->
+        <div id="analisa-panel-bulanan" class="space-y-4">
+          <div class="rounded-2xl hero-card p-4 flex items-center justify-between gap-3 shadow-md">
+            <div>
+              <p class="text-xs font-extrabold text-white">Laporan Bulanan PDF</p>
+              <p class="text-[11px] text-white/70 mt-0.5">Cetak ringkasan 1 halaman untuk <span class="month-text-inline">bulan ini</span></p>
+            </div>
+            <button type="button" onclick="exportMonthlyPdf()" class="btn-spring px-3.5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-white/90 text-xs font-extrabold shrink-0 flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Cetak PDF
+            </button>
+          </div>
+
+          <!-- Rapor Kesehatan Finansial -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="rounded-2xl surface-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-t-muted">Rasio Tabungan</p>
+              <p id="hl-saving" class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">0%</p>
+              <p class="text-[10px] text-t-muted mt-0.5">Target ≥ 20%</p>
+            </div>
+            <div class="rounded-2xl surface-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-t-muted">Rasio Belanja</p>
+              <p id="hl-expense" class="text-lg font-extrabold text-t-primary mt-1 tabular-nums">0%</p>
+              <p class="text-[10px] text-t-muted mt-0.5">Batas ≤ 70%</p>
+            </div>
+            <div class="rounded-2xl surface-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-t-muted">Dana Darurat</p>
+              <p id="hl-emergency" class="text-lg font-extrabold accent-text mt-1 tabular-nums">0 bln</p>
+              <p class="text-[10px] text-t-muted mt-0.5">Ideal 3–6 bln</p>
+            </div>
+          </div>
+          <p id="hl-emergency-detail" class="text-[11px] text-t-muted px-1"></p>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-2xl surface-card p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Pertumbuhan Kekayaan Bersih</h3>
+                <span id="nw-growth-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full accent-soft tabular-nums">—</span>
+              </div>
+              <div id="nw-chart-empty" class="hidden py-8 text-center text-xs text-t-muted">Histori pertumbuhan aset akan tampil otomatis.</div>
+              <div id="nw-chart-wrap" class="relative h-56">
+                <canvas id="chart-networth"></canvas>
+              </div>
+            </div>
+
+            <div class="rounded-2xl surface-card p-4">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted mb-3">Distribusi Uang Keluar (<span class="month-text-inline">Bulan Ini</span>)</h3>
+              <div id="donut-empty" class="hidden py-8 text-center text-xs text-t-muted">Belum ada pengeluaran pribadi pada bulan ini.</div>
+              <div id="donut-wrap" class="relative h-56">
+                <canvas id="chart-donut"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            <div class="rounded-2xl surface-card p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted">Kontrol Target Anggaran</h3>
+                <button type="button" onclick="openSettingsModal('kategori')" class="text-[10px] font-bold accent-text">Kelola Kategori</button>
+              </div>
+              <div id="budget-breakdown-list" class="space-y-3"></div>
+            </div>
+
+            <div class="rounded-2xl surface-card p-4">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-t-muted mb-3">Tren Arus Kas Bulanan</h3>
+              <div id="trend-empty" class="hidden py-8 text-center text-xs text-t-muted">Data tren akan muncul otomatis saat catatan terisi.</div>
+              <div id="trend-wrap" class="relative h-56">
+                <canvas id="chart-trend"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: REKAP TAHUNAN -->
+        <div id="analisa-panel-tahunan" class="hidden space-y-4">
+          <div class="rounded-2xl surface-card p-4 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-t-primary">Rekap Keuangan Tahunan</h3>
+              <p id="ann-nw-range" class="text-[11px] text-t-muted mt-0.5">Progres aset dari awal hingga akhir tahun</p>
+            </div>
+            <select id="annual-year-select" onchange="renderAnnualSummary()" class="px-3 py-2 text-xs font-extrabold surface-input rounded-xl"></select>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-2xl surface-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-t-muted">Total Pemasukan</p>
+              <p id="ann-in" class="text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">Rp0</p>
+              <p id="ann-in-avg" class="text-[10px] text-t-muted mt-0.5">Rata-rata Rp0/bln</p>
+            </div>
+            <div class="rounded-2xl surface-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-t-muted">Total Uang Keluar</p>
+              <p id="ann-out" class="text-base font-extrabold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">Rp0</p>
+              <p id="ann-out-avg" class="text-[10px] text-t-muted mt-0.5">Rata-rata Rp0/bln</p>
+            </div>
+            <div class="rounded-2xl surface-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-t-muted">Total Investasi</p>
+              <p id="ann-inv" class="text-base font-extrabold accent-text mt-1 tabular-nums">Rp0</p>
+              <p id="ann-surplus" class="text-[10px] text-t-muted mt-0.5">Sisa kas Rp0</p>
+            </div>
+            <div class="rounded-2xl hero-card p-3.5">
+              <p class="text-[10px] font-bold uppercase text-white/65">Pertumbuhan Aset</p>
+              <p id="ann-nw-delta" class="text-base font-extrabold text-emerald-300 mt-1 tabular-nums">+Rp0</p>
+              <p id="ann-nw-end" class="text-[10px] text-white/70 mt-0.5">Akhir tahun: Rp0</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl surface-card p-4 overflow-x-auto">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-t-muted mb-3">Rincian Bulan ke Bulan</h4>
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-theme text-[10px] uppercase text-t-muted">
+                  <th class="py-2 pr-2">Bulan</th>
+                  <th class="py-2 px-2 text-right">Masuk</th>
+                  <th class="py-2 px-2 text-right">Keluar</th>
+                  <th class="py-2 px-2 text-right">Investasi</th>
+                  <th class="py-2 pl-2 text-right">Sisa Kas</th>
+                </tr>
+              </thead>
+              <tbody id="ann-monthly-table" class="divide-theme tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION (MOBILE FULL BAR, DESKTOP FLOATING DOCK) -->
+    <nav class="fixed bottom-0 lg:bottom-4 left-1/2 -translate-x-1/2 w-full max-w-lg lg:max-w-md z-30 surface-dock backdrop-blur-md px-2 pt-1.5 safe-bottom lg:pb-1.5 lg:rounded-3xl">
+      <div class="grid grid-cols-5 items-end gap-1">
+        <button type="button" onclick="switchTab('beranda')" id="nav-beranda" class="nav-btn btn-spring flex flex-col items-center gap-0.5 py-1.5 rounded-2xl">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span class="text-[10px] font-extrabold">Beranda</span>
+        </button>
+        <button type="button" onclick="switchTab('dompet')" id="nav-dompet" class="nav-btn btn-spring flex flex-col items-center gap-0.5 py-1.5 rounded-2xl">
+          <i data-lucide="briefcase" class="w-5 h-5"></i>
+          <span class="text-[10px] font-extrabold">Dompet</span>
+        </button>
+        <div class="flex flex-col items-center -mt-5">
+          <button type="button" onclick="switchTab('catat')" id="nav-catat" class="btn-spring w-14 h-14 rounded-2xl accent-bg fab-ring shadow-lg flex items-center justify-center" aria-label="Catat Transaksi">
+            <i data-lucide="plus" class="w-6 h-6 stroke-[2.6]"></i>
+          </button>
+          <span class="text-[10px] font-extrabold accent-text mt-0.5">Catat</span>
+        </div>
+        <button type="button" onclick="switchTab('analisa')" id="nav-analisa" class="nav-btn btn-spring flex flex-col items-center gap-0.5 py-1.5 rounded-2xl">
+          <i data-lucide="pie-chart" class="w-5 h-5"></i>
+          <span class="text-[10px] font-extrabold">Analisa</span>
+        </button>
+        <button type="button" onclick="openSettingsModal('profil')" id="nav-atur" class="nav-btn btn-spring flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-t-muted">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span class="text-[10px] font-extrabold">Atur</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. MODALS (SWIPE-DOWN + KETUK LATAR UNTUK MENUTUP)        -->
+  <!-- ========================================================= -->
+
+  <!-- MODAL: MUTASI KHUSUS PER REKENING -->
+  <div id="modal-account-ledger" onclick="if(event.target===this) closeModal('modal-account-ledger')" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[90vh] flex flex-col">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-start justify-between gap-2 pb-3 border-b border-theme">
+        <div class="min-w-0">
+          <span id="ldg-group-pill" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-lg surface-muted text-t-secondary">Akun</span>
+          <h3 id="ldg-acc-name" class="text-base font-extrabold text-t-primary mt-1 truncate">Rekening</h3>
+          <p id="ldg-acc-balance" class="text-xl font-extrabold accent-text tabular-nums">Rp0</p>
+          <p id="ldg-acc-sub" class="text-[11px] text-t-muted mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-account-ledger')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="ldg-quick-actions" class="flex gap-2 py-3"></div>
+      <div class="flex items-center justify-between text-[11px] text-t-muted pb-2">
+        <span class="font-bold uppercase tracking-wider">Riwayat Mutasi Akun</span>
+        <span id="ldg-count" class="font-bold">0 mutasi</span>
+      </div>
+      <div id="ldg-trx-list" class="flex-1 overflow-y-auto divide-theme pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAFTAR TALANGAN AKTIF & 1-KLIK LUNAS -->
+  <div id="modal-talangan" onclick="if(event.target===this) closeModal('modal-talangan')" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[90vh] flex flex-col">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between pb-3 border-b border-theme">
+        <div>
+          <h3 class="text-sm font-extrabold text-t-primary">Daftar Talangan / Piutang</h3>
+          <p id="tal-modal-summary" class="text-[11px] text-amber-600 dark:text-amber-400 font-bold">Total piutang aktif Rp0</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-talangan')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="py-3 space-y-2">
+        <label class="block text-[10px] font-extrabold uppercase tracking-wider text-t-muted">Dana Pelunasan Masuk ke Rekening</label>
+        <select id="tal-target-acc" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+      </div>
+      <div id="tal-open-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+      <div class="pt-3 mt-2 border-t border-theme flex gap-2">
+        <button type="button" onclick="closeModal('modal-talangan'); openCatatTalanganBaru();" class="btn-spring flex-1 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">+ Catat Talangan Baru</button>
+        <button type="button" onclick="closeModal('modal-talangan'); openCatatTalanganPelunasan();" class="btn-spring px-3.5 py-2.5 rounded-xl surface-muted text-xs font-bold text-t-secondary">Pelunasan Manual</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KELOLA PRESET 1-KETUK (TERSINKRON CLOUD) -->
+  <div id="modal-preset" onclick="if(event.target===this) closeModal('modal-preset')" class="modal-backdrop hidden fixed inset-0 z-[55] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-t-primary">Kelola Preset 1-Ketuk</h3>
+          <p class="text-[10px] text-t-muted">Tersinkron otomatis di HP & Laptop via Google Sheets</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-preset')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <form onsubmit="submitPresetForm(event)" class="rounded-2xl surface-muted p-3.5 space-y-2.5">
+        <p class="text-[11px] font-extrabold text-t-secondary">Tambah Preset Baru</p>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pr-label" type="text" required placeholder="Label (cth: Kopi Ijo)" class="px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+          <input id="pr-nominal" type="text" inputmode="numeric" required oninput="formatRupiahInput(this)" placeholder="Nominal (Rp)" class="px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="pr-akun" class="px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+          <select id="pr-kategori" class="px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+        </div>
+        <button type="submit" class="btn-spring w-full py-2.5 rounded-xl accent-bg text-xs font-extrabold">Simpan & Sinkronkan Preset</button>
+      </form>
+
+      <div id="preset-manage-list" class="divide-theme"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT / DELETE TRANSACTION (DI ATAS LEDGER z-[56]) -->
+  <div id="modal-edit-trx" onclick="if(event.target===this) closeModal('modal-edit-trx')" class="modal-backdrop hidden fixed inset-0 z-[56] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-t-primary">Detail & Ubah Catatan</h3>
+          <p id="ed-trx-id-label" class="text-[11px] text-t-muted font-mono"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-edit-trx')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <form onsubmit="submitEditTransaction(event)" class="space-y-3">
+        <input type="hidden" id="ed-trx-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Tanggal</label>
+            <input id="ed-tanggal" type="date" required class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Jenis Catatan</label>
+            <select id="ed-tipe" onchange="syncEditFormVisibility()" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl">
+              <option value="Pengeluaran">Uang Keluar</option>
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Donasi">Donasi</option>
+              <option value="Transfer">Transfer</option>
+              <option value="Investasi">Investasi</option>
+              <option value="Talangan">Talangan (Nalangi)</option>
+              <option value="Pelunasan">Pelunasan Talangan</option>
+              <option value="Rugi Investasi">Rugi Investasi</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Nominal (Rp)</label>
+            <input id="ed-nominal" type="text" inputmode="numeric" oninput="formatRupiahInput(this)" required class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Biaya Admin (Rp)</label>
+            <input id="ed-admin" type="text" inputmode="numeric" oninput="formatRupiahInput(this)" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl tabular-nums" />
+          </div>
+        </div>
+
+        <div id="ed-wrap-asal">
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Akun Asal</label>
+          <select id="ed-asal" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+        </div>
+
+        <div id="ed-wrap-tujuan">
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Akun Tujuan</label>
+          <select id="ed-tujuan" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Kategori</label>
+          <select id="ed-kategori" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Keterangan</label>
+          <input id="ed-keterangan" type="text" class="w-full px-3 py-2 text-xs surface-input rounded-xl" />
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="confirmDeleteTransaction()" class="btn-spring px-3.5 py-3 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-extrabold flex items-center gap-1" aria-label="Hapus">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="duplicateFromEditModal()" class="btn-spring px-3.5 py-3 rounded-xl surface-muted text-t-secondary text-xs font-extrabold flex items-center gap-1">
+            <i data-lucide="copy" class="w-4 h-4"></i> Duplikat
+          </button>
+          <button id="btn-save-edit" type="submit" class="btn-spring flex-1 py-3 rounded-xl accent-bg text-xs font-extrabold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CAIRKAN / JUAL INVESTASI -->
+  <div id="modal-liquidate" onclick="if(event.target===this) closeModal('modal-liquidate')" class="modal-backdrop hidden fixed inset-0 z-[58] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-t-primary">Cairkan / Jual Investasi</h3>
+          <p id="liq-acc-name" class="text-xs font-bold accent-text"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-liquidate')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <form onsubmit="submitLiquidateInvestment(event)" class="space-y-3">
+        <input type="hidden" id="liq-acc-id" />
+        <input type="hidden" id="liq-max-modal" />
+        <input type="hidden" id="liq-market-raw" />
+        <input type="hidden" id="liq-is-fluk" />
+
+        <div class="rounded-xl surface-muted p-3 grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <span class="block text-[10px] text-t-muted">Modal Pokok Tersedia</span>
+            <strong id="liq-modal-avail" class="text-t-primary tabular-nums">Rp0</strong>
+          </div>
+          <div class="text-right">
+            <span class="block text-[10px] text-t-muted">Nilai Pasar Terkini</span>
+            <strong id="liq-market-avail" class="accent-text tabular-nums">Rp0</strong>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] font-bold text-t-secondary">Modal Dicairkan</label>
+              <button type="button" onclick="fillFullLiquidation()" class="text-[10px] font-extrabold accent-text">Semua</button>
+            </div>
+            <input id="liq-modal-cair" type="text" inputmode="numeric" required oninput="formatRupiahInput(this); previewLiquidation();" class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Nilai Diterima (Rp)</label>
+            <input id="liq-nilai-terima" type="text" inputmode="numeric" required oninput="formatRupiahInput(this); previewLiquidation();" class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+          </div>
+        </div>
+
+        <div class="rounded-xl hero-card p-3 flex items-center justify-between text-xs">
+          <span class="text-white/75">Realized Untung / Rugi</span>
+          <span id="liq-pnl-preview" class="font-extrabold tabular-nums">Rp0</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Masuk ke Rekening Cair</label>
+            <select id="liq-target-acc" required class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Biaya Admin / Pajak</label>
+            <input id="liq-admin" type="text" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this)" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl tabular-nums" />
+          </div>
+        </div>
+
+        <div id="liq-sisa-wrap" class="hidden">
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Nilai Pasar Sisa Aset di Aplikasi (Opsional)</label>
+          <input id="liq-sisa-nilai" type="text" inputmode="numeric" placeholder="Kosongkan untuk hitung otomatis proporsional" oninput="formatRupiahInput(this)" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl tabular-nums" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Tanggal Pencairan</label>
+            <input id="liq-tanggal" type="date" required class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Catatan</label>
+            <input id="liq-ket" type="text" placeholder="Jatuh tempo / Take profit" class="w-full px-3 py-2 text-xs surface-input rounded-xl" />
+          </div>
+        </div>
+
+        <button id="btn-save-liq" type="submit" class="btn-spring w-full py-3 rounded-xl accent-bg text-xs font-extrabold">Proses Pencairan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TARGET TABUNGAN / SINKING FUND -->
+  <div id="modal-goal" onclick="if(event.target===this) closeModal('modal-goal')" class="modal-backdrop hidden fixed inset-0 z-[58] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-md rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="gl-modal-title" class="text-sm font-extrabold text-t-primary">Tambah Target Tabungan</h3>
+          <p class="text-[10px] text-t-muted">Pos pengingat target — tidak mengubah saldo asli rekening</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-goal')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitGoalForm(event)" class="space-y-3">
+        <input type="hidden" id="gl-id" />
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Nama Target</label>
+          <input id="gl-nama" type="text" required placeholder="Contoh: Beli Laptop, Dana Rihlah, Dana Wisuda" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Target Nominal (Rp)</label>
+            <input id="gl-target" type="text" inputmode="numeric" required oninput="formatRupiahInput(this)" placeholder="5.000.000" class="w-full px-3 py-2.5 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Terkumpul Saat Ini (Rp)</label>
+            <input id="gl-current" type="text" inputmode="numeric" oninput="formatRupiahInput(this)" placeholder="0" class="w-full px-3 py-2.5 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Disimpan di (Opsional)</label>
+            <select id="gl-account" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Target Tanggal</label>
+            <input id="gl-deadline" type="date" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="btn-del-goal" onclick="deleteCurrentGoal()" class="hidden btn-spring px-4 py-3 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-extrabold">Hapus</button>
+          <button type="submit" class="btn-spring flex-1 py-3 rounded-xl accent-bg text-xs font-extrabold">Simpan Target</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: UPDATE VALUATION (+ KALKULATOR USD & KURS PLUANG) -->
+  <div id="modal-valuation" onclick="if(event.target===this) closeModal('modal-valuation')" class="modal-backdrop hidden fixed inset-0 z-[58] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-t-primary">Update Nilai Terkini</h3>
+          <p id="val-acc-name" class="text-xs font-bold accent-text"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-valuation')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <form onsubmit="submitValuation(event)" class="space-y-3.5">
+        <input type="hidden" id="val-acc-id" />
+        <input type="hidden" id="val-modal-raw" />
+
+        <div class="rounded-xl surface-muted p-3 flex justify-between text-xs">
+          <span class="text-t-secondary">Modal Disetor</span>
+          <strong id="val-modal-display" class="text-t-primary tabular-nums">Rp0</strong>
+        </div>
+
+        <div id="val-fx-box" class="rounded-2xl accent-soft p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold flex items-center gap-1">
+              <i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i> Hitung Otomatis dari USD (Pluang)
+            </span>
+            <label class="inline-flex items-center gap-1.5 text-[10px] font-bold cursor-pointer">
+              <input id="val-use-usd" type="checkbox" onchange="toggleUsdValuationMode()" class="rounded" /> Aktifkan
+            </label>
+          </div>
+          <div id="val-usd-inputs" class="hidden grid grid-cols-2 gap-2.5 pt-1">
+            <div>
+              <label class="block text-[10px] font-bold text-t-secondary mb-1">Nilai Aset (USD $)</label>
+              <input id="val-usd-amount" type="number" step="0.01" min="0" placeholder="117.32" oninput="recalcUsdToIdr()" class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-t-secondary mb-1">Kurs Pluang (Rp / $1)</label>
+              <input id="val-fx-rate" type="text" inputmode="numeric" placeholder="18.359" oninput="formatRupiahInput(this); recalcUsdToIdr()" class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase text-t-muted mb-1">Nilai Terkini (Rupiah)</label>
+          <div class="flex items-center surface-input-box rounded-xl px-3 py-2.5">
+            <span class="text-sm font-bold text-t-muted mr-2">Rp</span>
+            <input id="val-nilai-pasar" type="text" inputmode="numeric" required oninput="formatRupiahInput(this); previewValuationPnL()" class="w-full bg-transparent text-lg font-extrabold focus:outline-none tabular-nums" />
+          </div>
+        </div>
+
+        <div class="rounded-xl hero-card p-3 flex items-center justify-between text-xs">
+          <span class="text-white/75">Untung/Rugi Berjalan</span>
+          <span id="val-preview-text" class="font-extrabold tabular-nums">Rp0 (0,00%)</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Tanggal Cek</label>
+            <input id="val-tanggal" type="date" required class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Catatan</label>
+            <input id="val-catatan" type="text" placeholder="Cek akhir pekan" class="w-full px-3 py-2 text-xs surface-input rounded-xl" />
+          </div>
+        </div>
+
+        <button id="btn-save-val" type="submit" class="btn-spring w-full py-3 rounded-xl accent-bg text-xs font-extrabold">Simpan Nilai Terkini</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT ACCOUNT -->
+  <div id="modal-account" onclick="if(event.target===this) closeModal('modal-account')" class="modal-backdrop hidden fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <h3 id="acc-modal-title" class="text-sm font-extrabold text-t-primary">Tambah Rekening / Aset</h3>
+        <button type="button" onclick="closeModal('modal-account')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitAccountForm(event)" class="space-y-3">
+        <input type="hidden" id="ac-id" />
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Nama Rekening / Aset</label>
+          <input id="ac-nama" type="text" required placeholder="Contoh: Bank Jago, Bibit SBN, ShopeePay" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Kelompok</label>
+            <select id="ac-kelompok" onchange="autoFillAccountMeta()" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+              <option value="Kas">Kas</option>
+              <option value="Bank">Bank</option>
+              <option value="E-Wallet">E-Wallet</option>
+              <option value="Deposito">Deposito</option>
+              <option value="Reksadana">Reksadana</option>
+              <option value="ETF">ETF</option>
+              <option value="Saham">Saham</option>
+              <option value="Emas">Emas</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Jenis Dana</label>
+            <select id="ac-likuiditas" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+              <option value="Likuid">Dana Cair (Likuid)</option>
+              <option value="Investasi">Investasi</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Tipe Nilai</label>
+            <select id="ac-valuasi" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+              <option value="Tetap">Tetap (Kas/Bank/Deposito)</option>
+              <option value="Fluktuatif">Fluktuatif (ETF/Emas/RD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Saldo Awal (Rp)</label>
+            <input id="ac-saldo-awal" type="text" inputmode="numeric" oninput="formatRupiahInput(this)" placeholder="0" class="w-full px-3 py-2.5 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+          </div>
+        </div>
+        <div id="ac-status-wrap" class="hidden">
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Status Akun</label>
+          <select id="ac-status" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+            <option value="Aktif">Aktif (Tampil di Beranda & Form)</option>
+            <option value="Arsip">Arsip (Sembunyikan, histori tetap aman)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Catatan</label>
+          <input id="ac-catatan" type="text" placeholder="Opsional" class="w-full px-3 py-2.5 text-xs surface-input rounded-xl" />
+        </div>
+        <button id="btn-save-account" type="submit" class="btn-spring w-full py-3 rounded-xl accent-bg text-xs font-extrabold">Simpan Akun</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT CATEGORY -->
+  <div id="modal-category" onclick="if(event.target===this) closeModal('modal-category')" class="modal-backdrop hidden fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-md rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <h3 id="cat-modal-title" class="text-sm font-extrabold text-t-primary">Tambah Kategori</h3>
+        <button type="button" onclick="closeModal('modal-category')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitCategoryForm(event)" class="space-y-3">
+        <input type="hidden" id="ct-id" />
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Nama Kategori</label>
+          <input id="ct-nama" type="text" required placeholder="Contoh: Kopi & Nongkrong, Skripsi" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Jenis</label>
+            <select id="ct-jenis" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+              <option value="Pengeluaran">Uang Keluar</option>
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Donasi">Donasi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Kelompok</label>
+            <select id="ct-grup" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+              <option value="Kebutuhan">Kebutuhan</option>
+              <option value="Keinginan">Keinginan</option>
+              <option value="Sosial">Sosial</option>
+              <option value="Pemasukan Utama">Pemasukan Utama</option>
+              <option value="Pemasukan Tambahan">Pemasukan Tambahan</option>
+              <option value="Pemasukan Pasif">Pemasukan Pasif</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Target Anggaran Bulanan (Rp)</label>
+          <input id="ct-target" type="text" inputmode="numeric" oninput="formatRupiahInput(this)" placeholder="0" class="w-full px-3 py-2.5 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Keterangan</label>
+          <input id="ct-ket" type="text" placeholder="Opsional" class="w-full px-3 py-2.5 text-xs surface-input rounded-xl" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="btn-del-cat" onclick="confirmDeleteCategory()" class="hidden btn-spring px-4 py-3 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-extrabold">Hapus</button>
+          <button id="btn-save-cat" type="submit" class="btn-spring flex-1 py-3 rounded-xl accent-bg text-xs font-extrabold">Simpan Kategori</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS CENTER (TAMPILAN + 3 PALET, REKENING, KATEGORI, RUTIN) -->
+  <div id="modal-settings" onclick="if(event.target===this) closeModal('modal-settings')" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-sheet border-t sm:border w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-5 pb-5 pt-2 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="sheet-handle-area"><div class="sheet-handle-bar"></div></div>
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-t-primary">Pengaturan & Kelola</h3>
+        <button type="button" onclick="closeModal('modal-settings')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="grid grid-cols-4 gap-1 surface-muted p-1 rounded-2xl text-[11px] font-bold">
+        <button type="button" onclick="switchSettingsTab('profil')" id="set-tab-profil" class="set-tab-btn py-2 rounded-xl transition">Tampilan</button>
+        <button type="button" onclick="switchSettingsTab('akun')" id="set-tab-akun" class="set-tab-btn py-2 rounded-xl transition">Rekening</button>
+        <button type="button" onclick="switchSettingsTab('kategori')" id="set-tab-kategori" class="set-tab-btn py-2 rounded-xl transition">Kategori</button>
+        <button type="button" onclick="switchSettingsTab('rutin')" id="set-tab-rutin" class="set-tab-btn py-2 rounded-xl transition">Rutin</button>
+      </div>
+
+      <!-- Panel 1: Tampilan, 3 Palet Warna & Keamanan -->
+      <div id="set-panel-profil" class="space-y-4">
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase tracking-wider text-t-muted mb-2">Palet Warna Tema</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="setPalette('forest')" id="pal-btn-forest" class="pal-btn btn-spring rounded-2xl p-2.5 text-left border-2 transition">
+              <div class="flex items-center gap-1 mb-1.5">
+                <span class="w-4 h-4 rounded-full bg-[#15803d]"></span>
+                <span class="w-4 h-4 rounded-full bg-[#13251c]"></span>
+                <span class="w-4 h-4 rounded-full bg-[#f4f5f0] border border-slate-300"></span>
+              </div>
+              <p class="text-[11px] font-extrabold text-t-primary">Forest</p>
+              <p class="text-[9px] text-t-muted">Tenang & Hangat</p>
+            </button>
+            <button type="button" onclick="setPalette('obsidian')" id="pal-btn-obsidian" class="pal-btn btn-spring rounded-2xl p-2.5 text-left border-2 transition">
+              <div class="flex items-center gap-1 mb-1.5">
+                <span class="w-4 h-4 rounded-full bg-[#d4a853]"></span>
+                <span class="w-4 h-4 rounded-full bg-[#111520]"></span>
+                <span class="w-4 h-4 rounded-full bg-[#f7f5f0] border border-slate-300"></span>
+              </div>
+              <p class="text-[11px] font-extrabold text-t-primary">Obsidian</p>
+              <p class="text-[9px] text-t-muted">Emas & Elegan</p>
+            </button>
+            <button type="button" onclick="setPalette('cobalt')" id="pal-btn-cobalt" class="pal-btn btn-spring rounded-2xl p-2.5 text-left border-2 transition">
+              <div class="flex items-center gap-1 mb-1.5">
+                <span class="w-4 h-4 rounded-full bg-[#2563eb]"></span>
+                <span class="w-4 h-4 rounded-full bg-[#0f172a]"></span>
+                <span class="w-4 h-4 rounded-full bg-[#f3f6fa] border border-slate-300"></span>
+              </div>
+              <p class="text-[11px] font-extrabold text-t-primary">Cobalt</p>
+              <p class="text-[9px] text-t-muted">Tajam & Minimalis</p>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Nama Aplikasi</label>
+            <input id="pref-app-name" type="text" placeholder="Kas Pribadi" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-t-secondary mb-1">Nama Sapaan</label>
+            <input id="pref-user-name" type="text" placeholder="Budhi" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-t-secondary mb-1">Keamanan Kunci PIN Otomatis</label>
+          <select id="pref-autolock" onchange="saveAutoLockPref()" class="w-full px-3 py-2.5 text-xs font-bold surface-input rounded-xl">
+            <option value="7d">Simpan Sesi 7 Hari (Tanpa Auto-Lock)</option>
+            <option value="1m">Auto-Lock setelah 1 Menit ditinggal</option>
+            <option value="3m">Auto-Lock setelah 3 Menit ditinggal</option>
+            <option value="always">Wajib PIN Setiap Kali Buka Aplikasi</option>
+          </select>
+        </div>
+
+        <button type="button" onclick="saveBrandingPrefs()" class="btn-spring w-full py-2.5 rounded-xl accent-bg text-xs font-extrabold">Simpan & Sinkronkan Tampilan</button>
+
+        <div class="pt-3 border-t border-theme flex items-center justify-between gap-2">
+          <button type="button" onclick="clearLocalCache()" class="btn-spring px-3 py-2 rounded-xl surface-muted text-t-secondary text-xs font-bold">Bersihkan Cache</button>
+          <button type="button" onclick="closeModal('modal-settings'); lockNow();" class="btn-spring px-3.5 py-2 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-extrabold flex items-center gap-1.5">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i> Kunci Sekarang
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 2: Kelola Rekening -->
+      <div id="set-panel-akun" class="hidden space-y-3">
+        <button type="button" onclick="openAccountModal()" class="btn-spring w-full py-2.5 rounded-xl accent-bg text-xs font-extrabold flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Tambah Rekening / Instrumen Baru
+        </button>
+        <div id="settings-accounts-list" class="divide-theme"></div>
+      </div>
+
+      <!-- Panel 3: Kelola Kategori -->
+      <div id="set-panel-kategori" class="hidden space-y-3">
+        <button type="button" onclick="openCategoryModal()" class="btn-spring w-full py-2.5 rounded-xl accent-bg text-xs font-extrabold flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Tambah Kategori Baru
+        </button>
+        <div id="settings-categories-list" class="divide-theme"></div>
+      </div>
+
+      <!-- Panel 4: Kelola Transaksi Rutin Bulanan -->
+      <div id="set-panel-rutin" class="hidden space-y-3">
+        <form onsubmit="submitRecurringForm(event)" class="rounded-2xl surface-muted p-3.5 space-y-2.5">
+          <p class="text-[11px] font-extrabold text-t-secondary">Tambah Pengingat Rutin Bulanan</p>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[10px] font-bold text-t-muted mb-1">Nama Jadwal</label>
+              <input id="rec-nama" type="text" required placeholder="Cth: Kuota / Bisyarah" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-t-muted mb-1">Tanggal (1-31)</label>
+              <input id="rec-day" type="number" min="1" max="31" value="1" required class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-t-muted mb-1">Jenis</label>
+              <select id="rec-tipe" onchange="syncRecurringFormFields()" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl">
+                <option value="Pengeluaran">Uang Keluar</option>
+                <option value="Pemasukan">Pemasukan</option>
+                <option value="Donasi">Donasi</option>
+                <option value="Transfer">Transfer Rutin</option>
+                <option value="Investasi">Alokasi Investasi</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-t-muted mb-1">Nominal (Rp)</label>
+              <input id="rec-nominal" type="text" inputmode="numeric" required oninput="formatRupiahInput(this)" placeholder="50.000" class="w-full px-3 py-2 text-xs font-extrabold surface-input rounded-xl tabular-nums" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label id="rec-akun-label" class="block text-[10px] font-bold text-t-muted mb-1">Dari Rekening</label>
+              <select id="rec-akun" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+            </div>
+            <div id="rec-tujuan-wrap" class="hidden">
+              <label class="block text-[10px] font-bold text-t-muted mb-1">Ke Rekening / Aset</label>
+              <select id="rec-tujuan" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+            </div>
+            <div id="rec-kategori-wrap">
+              <label class="block text-[10px] font-bold text-t-muted mb-1">Kategori</label>
+              <select id="rec-kategori" class="w-full px-3 py-2 text-xs font-bold surface-input rounded-xl"></select>
+            </div>
+          </div>
+          <button type="submit" class="btn-spring w-full py-2.5 rounded-xl accent-bg text-xs font-extrabold">Simpan Jadwal Rutin</button>
+        </form>
+        <div id="settings-recurring-list" class="divide-theme"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: API URL CONFIG -->
+  <div id="modal-api-config" onclick="if(event.target===this) closeModal('modal-api-config')" class="modal-backdrop hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-sheet border w-full max-w-md rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-t-primary">URL Backend API</h3>
+        <button type="button" onclick="closeModal('modal-api-config')" class="btn-spring p-1.5 rounded-xl surface-muted text-t-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-t-secondary">Sudah terhubung otomatis ke Google Apps Script v4.0.1 kamu.</p>
+      <input id="cfg-api-url" type="url" class="w-full px-3 py-2.5 text-xs font-mono surface-input rounded-xl" />
+      <div class="flex gap-2">
+        <button type="button" onclick="resetDefaultApiUrl()" class="btn-spring px-3 py-2.5 rounded-xl surface-muted text-xs font-bold text-t-secondary">Reset Default</button>
+        <button type="button" onclick="saveApiUrl()" class="btn-spring flex-1 py-2.5 rounded-xl accent-bg text-xs font-extrabold">Simpan URL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINTABLE PDF REPORT -->
+  <div id="print-report"></div>
+
+  <!-- MAIN APP ENGINE (v4.0) -->
+  <script src="/app.js"></script>
+</body>
+</html>
